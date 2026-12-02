@@ -262,7 +262,7 @@ export default async function HavrutaPage({
           {show("instructor") && (
             <section id="instructor" className={sectionClass}>
               <h2 className={headingClass}>강사 소개</h2>
-              <h3 className="mt-5 text-xl font-bold">SK 변호사</h3>
+              <h3 className="mt-5 text-xl font-bold">SK 선생님</h3>
               <dl className="mt-4 grid gap-x-4 gap-y-2 text-sm leading-6 sm:grid-cols-[auto_1fr]">
                 <dt className="font-bold text-[#345b48]">경력</dt>
                 <dd>15년 차 이혼 전문 변호사</dd>
