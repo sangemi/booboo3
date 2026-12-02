@@ -486,6 +486,18 @@ model Feedback {
   updatedAt DateTime       @updatedAt
 }
 
+model HavrutaInquiry {
+  id                 String    @id @default(cuid())
+  email              String
+  phone              String
+  message            String    @db.Text
+  adminEmailSentAt   DateTime?
+  createdAt          DateTime  @default(now())
+
+  @@index([createdAt])
+  @@index([email, createdAt])
+}
+
 model AiOperationEntry {
   id          String         @id @default(cuid())
   title       String
