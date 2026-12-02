@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, Mail } from "lucide-react";
+import { ArrowDown, Camera, Mail } from "lucide-react";
 
 import { SiteFooter } from "@/components/booboo/site-footer";
 import { SiteHeader } from "@/components/booboo/site-header";
+import { HAVRUTA_INSTAGRAM_URL } from "@/lib/daily-feature";
 import { operator } from "@/lib/legal";
 
 const path = "/havruta";
@@ -123,14 +124,20 @@ export default async function HavrutaPage({
         </section>
 
         <div className="border-b border-[var(--line)] bg-[var(--paper)]">
-          <nav aria-label="부부하브루타 과정 메뉴" className="mx-auto flex max-w-[1080px] flex-wrap gap-x-4 gap-y-1 px-4 md:gap-x-7 md:px-8">
-            {tabs.map(({ key, label }) => (
-              <Link key={key} href={key === "all" ? path : `${path}?view=${key}`} scroll={false}
-                aria-current={key === active ? "page" : undefined}
-                className={`border-b-2 px-0.5 py-3 text-sm font-bold ${key === active ? "border-[#345b48] text-[#345b48]" : "border-transparent text-[var(--ink-soft)] hover:text-[#345b48]"}`}>
-                {label}
-              </Link>
-            ))}
+          <nav aria-label="부부하브루타 과정 메뉴" className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)_auto] items-start gap-2 px-4 md:px-8">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 md:gap-x-7">
+              {tabs.map(({ key, label }) => (
+                <Link key={key} href={key === "all" ? path : `${path}?view=${key}`} scroll={false}
+                  aria-current={key === active ? "page" : undefined}
+                  className={`border-b-2 px-0.5 py-3 text-sm font-bold ${key === active ? "border-[#345b48] text-[#345b48]" : "border-transparent text-[var(--ink-soft)] hover:text-[#345b48]"}`}>
+                  {label}
+                </Link>
+              ))}
+            </div>
+            <a href={HAVRUTA_INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" aria-label="부부라이프 인스타그램" title="부부라이프 인스타그램" className="inline-flex min-h-11 items-center gap-2 pl-2 text-sm font-bold text-[var(--plum)] hover:underline">
+              <Camera className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">인스타그램</span>
+            </a>
           </nav>
         </div>
 

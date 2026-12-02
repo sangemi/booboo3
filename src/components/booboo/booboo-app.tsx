@@ -59,6 +59,8 @@ import {
 } from "@/lib/comment-persona";
 import { SiteFooter } from "@/components/booboo/site-footer";
 import { SiteHeader } from "@/components/booboo/site-header";
+import { TodayHavruta } from "@/components/booboo/today-havruta";
+import type { HavrutaPreview, HomeDailyFeature } from "@/lib/daily-feature";
 
 const verdictOptions: Array<{
   key: keyof VerdictState;
@@ -97,6 +99,7 @@ type BoobooAppProps = {
   initialPostListTotal?: number;
   initialLetters?: Letter[];
   initialMission?: Mission;
+  initialDailyFeature?: HomeDailyFeature;
   initialCategory?: CategoryKey;
 };
 
@@ -107,6 +110,7 @@ export function BoobooApp({
   initialPostListTotal,
   initialLetters,
   initialMission,
+  initialDailyFeature,
   initialCategory,
 }: BoobooAppProps = {}) {
   const GoalHeading = initialPost ? "p" : "h1";
@@ -134,7 +138,12 @@ export function BoobooApp({
   const canReadViews = isAdminEmail(session?.user?.email);
   const [query, setQuery] = useState("");
   const [todayMission, setTodayMission] = useState<Mission>(
-    () => initialMission ?? dailyMissionSelection().mission,
+    () => initialDailyFeature && "mission" in initialDailyFeature
+      ? initialDailyFeature.mission
+      : initialMission ?? dailyMissionSelection().mission,
+  );
+  const [todayHavruta, setTodayHavruta] = useState<HavrutaPreview | null | undefined>(
+    initialDailyFeature && "havruta" in initialDailyFeature ? initialDailyFeature.havruta : undefined,
   );
   const [missionOpen, setMissionOpen] = useState(false);
   const [missionReflectionDraft, setMissionReflectionDraft] = useState("");
@@ -245,13 +254,19 @@ export function BoobooApp({
 
     async function loadTodayMission() {
       try {
-        const response = await fetch("/api/community/missions/today", {
+        const response = await fetch(initialPost ? "/api/community/missions/today" : "/api/community/daily-feature", {
           cache: "no-store",
         });
         if (!response.ok) return;
 
-        const payload = (await response.json()) as { mission?: Mission };
-        if (active && payload.mission) setTodayMission(payload.mission);
+        const payload = (await response.json()) as HomeDailyFeature;
+        if (!active) return;
+        if ("mission" in payload) {
+          setTodayMission(payload.mission);
+          setTodayHavruta(undefined);
+        } else {
+          setTodayHavruta(payload.havruta);
+        }
       } catch {
         return;
       }
@@ -1413,29 +1428,33 @@ export function BoobooApp({
         </section>
 
         <aside className="space-y-4 opacity-[0.78] transition-opacity duration-200 hover:opacity-90 focus-within:opacity-100 lg:sticky lg:top-4 lg:self-start">
-          <section className="rounded-[8px] border border-[#ebe3dc] bg-[#fcfaf8] p-4 text-[#716b66]">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-sm font-extrabold">오늘의 부부 미션</h2>
-              <Flame className="size-4 text-[var(--coral)]" />
-            </div>
-            <button
-              type="button"
-              aria-label={`오늘의 미션 보기: ${todayMission.title}`}
-              onClick={() => setMissionOpen(true)}
-              className="w-full rounded-[8px] border border-[#ece4dd] bg-white/80 p-3 text-left transition hover:border-[#aebfaf] hover:bg-white"
-            >
-              <strong className="text-sm">{todayMission.title}</strong>
-              <p className="mt-2 text-sm leading-6 text-[var(--ink-soft)]">
-                {todayMission.prompt}
-              </p>
-              <p className="mt-2 text-xs font-bold text-[var(--plum)]">
-                {todayMission.difficulty} · {todayMission.completions}명 참여
-              </p>
-            </button>
-            <div className="mt-2 text-right">
-              <Link href="/missions" className="text-xs text-[var(--ink-soft)] hover:text-[var(--plum)] hover:underline">과거 미션 보기</Link>
-            </div>
-          </section>
+          {todayHavruta !== undefined ? (
+            <TodayHavruta key={todayHavruta?.imageUrl ?? "instagram-profile"} preview={todayHavruta} />
+          ) : (
+            <section className="rounded-[8px] border border-[#ebe3dc] bg-[#fcfaf8] p-4 text-[#716b66]">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-sm font-extrabold">오늘의 부부 미션</h2>
+                <Flame className="size-4 text-[var(--coral)]" />
+              </div>
+              <button
+                type="button"
+                aria-label={`오늘의 미션 보기: ${todayMission.title}`}
+                onClick={() => setMissionOpen(true)}
+                className="w-full rounded-[8px] border border-[#ece4dd] bg-white/80 p-3 text-left transition hover:border-[#aebfaf] hover:bg-white"
+              >
+                <strong className="text-sm">{todayMission.title}</strong>
+                <p className="mt-2 text-sm leading-6 text-[var(--ink-soft)]">
+                  {todayMission.prompt}
+                </p>
+                <p className="mt-2 text-xs font-bold text-[var(--plum)]">
+                  {todayMission.difficulty} · {todayMission.completions}명 참여
+                </p>
+              </button>
+              <div className="mt-2 text-right">
+                <Link href="/missions" className="text-xs text-[var(--ink-soft)] hover:text-[var(--plum)] hover:underline">과거 미션 보기</Link>
+              </div>
+            </section>
+          )}
 
           <section className="rounded-[8px] border border-[#eee5cc] bg-[#fffaf0] p-4">
             <div className="mb-4 flex items-center justify-between">

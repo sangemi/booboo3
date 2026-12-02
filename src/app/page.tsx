@@ -5,18 +5,17 @@ import { auth } from "@/auth";
 import { BoobooApp } from "@/components/booboo/booboo-app";
 import {
   CategoryKey,
-  dailyMissionSelection,
   letters as seedLetters,
   seedPosts,
 } from "@/lib/community-data";
 import {
   countCommunityPosts,
-  getTodayCommunityMission,
   listAnonymousLetters,
   listCommunityPosts,
 } from "@/lib/community-service";
 import { SITE_DESCRIPTION } from "@/lib/seo";
 import { isAdminEmail } from "@/lib/admin-access";
+import { getHomeDailyFeature } from "@/lib/home-daily-feature";
 
 export const metadata: Metadata = {
   title: { absolute: "부부라이프 | 우리 부부 이야기" },
@@ -44,7 +43,7 @@ export default async function Home({ searchParams }: HomePageProps) {
   ]);
   const activeCategory = normalizeCategory(category);
   const page = normalizePage(pageParam);
-  const [posts, totalPosts, letters, mission] = await Promise.all([
+  const [posts, totalPosts, letters, dailyFeature] = await Promise.all([
     listCommunityPosts(
       session?.user?.id,
       cookieStore.get("booboo_anon_id")?.value,
@@ -56,9 +55,7 @@ export default async function Home({ searchParams }: HomePageProps) {
     listAnonymousLetters(cookieStore.get("booboo_anon_id")?.value).catch(
       () => seedLetters,
     ),
-    getTodayCommunityMission(session?.user?.id).catch(
-      () => dailyMissionSelection().mission,
-    ),
+    getHomeDailyFeature(session?.user?.id),
   ]);
 
   return (
@@ -67,7 +64,7 @@ export default async function Home({ searchParams }: HomePageProps) {
       initialPostListPage={page}
       initialPostListTotal={totalPosts}
       initialLetters={letters}
-      initialMission={mission}
+      initialDailyFeature={dailyFeature}
       initialCategory={activeCategory}
     />
   );
