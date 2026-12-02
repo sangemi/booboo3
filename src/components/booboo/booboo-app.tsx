@@ -25,6 +25,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { CommentPersonaLayer } from "@/components/booboo/comment-persona-layer";
 import { useCommentDrafts } from "@/components/booboo/use-comment-drafts";
+import { usePostReading } from "@/components/booboo/use-post-reading";
 import { PostModerationControls } from "@/components/booboo/post-moderation-controls";
 import { VerifiedName } from "@/components/booboo/verified-name";
 import {
@@ -49,6 +50,7 @@ import {
 } from "@/lib/community-data";
 import { cn } from "@/lib/utils";
 import { isAdminEmail } from "@/lib/admin-access";
+import type { PostEngagement } from "@/lib/post-engagement";
 import {
   commentPersonaLabels,
   defaultCommentPersonaRequests,
@@ -128,6 +130,7 @@ export function BoobooApp({
   const [goalMessageIndex, setGoalMessageIndex] = useState(0);
   const [showGoal, setShowGoal] = useState(false);
   const [adminViewCounts, setAdminViewCounts] = useState<Record<number, number>>({});
+  const [adminEngagement, setAdminEngagement] = useState<Record<number, PostEngagement>>({});
   const canReadViews = isAdminEmail(session?.user?.email);
   const [query, setQuery] = useState("");
   const [todayMission, setTodayMission] = useState<Mission>(
@@ -293,28 +296,27 @@ export function BoobooApp({
   const viewPostId = selectedPost?.publicId;
   const viewPostIds = posts.map((post) => post.publicId).slice(0, 100).join(",");
 
+  usePostReading(viewPostId, sessionStatus !== "loading" && !canReadViews &&
+    (initialPost?.publicId === viewPostId || (mobileDetailOpen && selectedPostId === selectedPost?.id)));
+
   useEffect(() => {
-    if (sessionStatus === "loading") return;
+    if (!canReadViews || !viewPostIds) return;
     let active = true;
     const timer = window.setTimeout(async () => {
       try {
-        if (viewPostId && (mobileDetailOpen || window.matchMedia("(min-width: 1280px)").matches)) {
-          await fetch("/api/community/post-views", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ publicId: viewPostId }),
-          });
-        }
-        if (!canReadViews || !viewPostIds) return;
         const response = await fetch(`/api/community/post-views?ids=${viewPostIds}`, { cache: "no-store" });
         if (!response.ok) return;
-        const payload = await response.json() as { counts: Record<number, number> };
-        if (active) setAdminViewCounts(payload.counts);
+        const payload = await response.json() as { counts: Record<number, number>; engagement?: Record<number, PostEngagement> };
+        if (active) {
+          setAdminViewCounts(payload.counts);
+          setAdminEngagement(payload.engagement ?? {});
+        }
       } catch {
         // View tracking must never interrupt reading or commenting.
       }
     }, 500);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [viewPostId, viewPostIds, mobileDetailOpen, canReadViews, sessionStatus]);
+  }, [viewPostId, viewPostIds, canReadViews]);
   const selectedLetter = communityLetters.find(
     (letter) => letter.id === selectedLetterId,
   );
@@ -1287,9 +1289,9 @@ export function BoobooApp({
                   </span>
                 </div>
                 {canReadViews && adminViewCounts[selectedPost.publicId] !== undefined ? (
-                  <p className="mt-2 text-xs text-[var(--ink-soft)]">(관.조회수 {adminViewCounts[selectedPost.publicId]})</p>
+                  <AdminPostMetrics views={adminViewCounts[selectedPost.publicId]} engagement={adminEngagement[selectedPost.publicId]} />
                 ) : null}
-                <p className="mt-6 whitespace-pre-line text-[17px] leading-9 text-[#312d2a]">
+                <p data-reading-post={selectedPost.publicId} className="mt-6 whitespace-pre-line text-[17px] leading-9 text-[#312d2a]">
                   {selectedPost.body}
                 </p>
 
@@ -1635,6 +1637,7 @@ export function BoobooApp({
               canModerate={canReadViews}
               onModerated={() => onPostModerated(selectedPost.id)}
               adminViewCount={canReadViews ? adminViewCounts[selectedPost.publicId] : undefined}
+              adminEngagement={canReadViews ? adminEngagement[selectedPost.publicId] : undefined}
               commentDraft={commentDrafts[selectedPost.id] ?? ""}
               commentError={commentSubmitErrors[selectedPost.id] ?? ""}
               commentCoolingDown={commentCoolingDown}
@@ -2135,8 +2138,20 @@ function CommentCard({
   );
 }
 
+function AdminPostMetrics({ views, engagement }: { views: number; engagement?: PostEngagement }) {
+  return (
+    <div className="mt-2 space-y-1 text-xs leading-5 text-[var(--ink-soft)]">
+      <p>(관.조회수 {views})</p>
+      {engagement && engagement.views > 0 ? (
+        <p>첫 7일 수집분 · 조회 {engagement.views}회 · 평균 {engagement.averageSeconds}초 · {engagement.score.toFixed(1)}/10점 (조회 {engagement.clickScore}/5 · 읽기 {engagement.readingScore}/5)</p>
+      ) : <p>읽기 시간 집계 전</p>}
+    </div>
+  );
+}
+
 function MobilePostDetail({
   adminViewCount,
+  adminEngagement,
   canModerate,
   onModerated,
   post,
@@ -2161,6 +2176,7 @@ function MobilePostDetail({
 }: {
   post: CommunityPost;
   adminViewCount?: number;
+  adminEngagement?: PostEngagement;
   canModerate: boolean;
   onModerated: () => void;
   commentPending: boolean;
@@ -2205,9 +2221,9 @@ function MobilePostDetail({
         <span className="text-xs text-[var(--ink-soft)]">· {post.createdAt}</span>
       </div>
       {adminViewCount !== undefined ? (
-        <p className="mt-2 text-xs text-[var(--ink-soft)]">(관.조회수 {adminViewCount})</p>
+        <AdminPostMetrics views={adminViewCount} engagement={adminEngagement} />
       ) : null}
-      <p className="mt-6 whitespace-pre-line text-base leading-8 text-[#312d2a]">
+      <p data-reading-post={post.publicId} className="mt-6 whitespace-pre-line text-base leading-8 text-[#312d2a]">
         {post.body}
       </p>
 

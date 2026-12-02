@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { isAdminEmail } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
-import { siteVisitKey } from "@/lib/post-view-policy";
+import { isExcludedAnalyticsIp, siteVisitKey } from "@/lib/post-view-policy";
 
 const headers = { "Cache-Control": "private, no-store" };
 const COOKIE = "booboo_anon_id";
@@ -22,6 +22,10 @@ export async function POST(request: NextRequest) {
     ].filter((key): key is string => Boolean(key));
     if (keys.length) await prisma.siteVisit.deleteMany({ where: { id: { in: keys } } });
     return NextResponse.json({ recorded: false, excluded: "admin" }, { headers });
+  }
+
+  if (isExcludedAnalyticsIp(request.headers)) {
+    return NextResponse.json({ recorded: false }, { headers });
   }
 
   const anonKey = existingAnonKey ?? crypto.randomUUID();
