@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, Camera, Mail } from "lucide-react";
+import { ArrowDown, Camera } from "lucide-react";
 
+import { HavrutaInquiryForm } from "@/components/booboo/havruta-inquiry-form";
 import { SiteFooter } from "@/components/booboo/site-footer";
 import { SiteHeader } from "@/components/booboo/site-header";
 import { HAVRUTA_INSTAGRAM_URL } from "@/lib/daily-feature";
-import { operator } from "@/lib/legal";
 
 const path = "/havruta";
 const description = "하브루타 전문 강사 자격을 보유한 15년 차 이혼 전문 변호사, SK 변호사와 함께하는 부부 대화 실습 12회 과정.";
@@ -116,9 +116,7 @@ export default async function HavrutaPage({
               <Link href={active === "all" ? "#curriculum" : `${path}?view=curriculum#curriculum`} className="inline-flex items-center gap-2 rounded-md bg-white px-4 py-2.5 text-sm font-bold text-[#20382f] hover:bg-[#edf5ef]">
                 <ArrowDown className="size-4" aria-hidden="true" /> 커리큘럼 보기
               </Link>
-              <a href={`mailto:${operator.email}?subject=${encodeURIComponent("부부하브루타 강의 문의")}`} className="inline-flex items-center gap-2 rounded-md border border-white/70 px-4 py-2.5 text-sm font-bold hover:bg-white/15">
-                <Mail className="size-4" aria-hidden="true" /> 강의 문의
-              </a>
+              <HavrutaInquiryForm />
             </div>
           </div>
         </section>
