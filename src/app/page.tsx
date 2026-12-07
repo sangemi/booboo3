@@ -6,12 +6,10 @@ import { BoobooApp } from "@/components/booboo/booboo-app";
 import {
   CategoryKey,
   letters as seedLetters,
-  seedPosts,
 } from "@/lib/community-data";
 import {
-  countCommunityPosts,
+  getCommunityPostList,
   listAnonymousLetters,
-  listCommunityPosts,
 } from "@/lib/community-service";
 import { SITE_DESCRIPTION } from "@/lib/seo";
 import { isAdminEmail } from "@/lib/admin-access";
@@ -43,15 +41,14 @@ export default async function Home({ searchParams }: HomePageProps) {
   ]);
   const activeCategory = normalizeCategory(category);
   const page = normalizePage(pageParam);
-  const [posts, totalPosts, letters, dailyFeature] = await Promise.all([
-    listCommunityPosts(
+  const [postList, letters, dailyFeature] = await Promise.all([
+    getCommunityPostList(
       session?.user?.id,
       cookieStore.get("booboo_anon_id")?.value,
       isAdminEmail(session?.user?.email),
       page,
       activeCategory,
-    ).catch(() => seedPosts),
-    countCommunityPosts(activeCategory).catch(() => seedPosts.length),
+    ).catch(() => null),
     listAnonymousLetters(cookieStore.get("booboo_anon_id")?.value).catch(
       () => seedLetters,
     ),
@@ -60,9 +57,9 @@ export default async function Home({ searchParams }: HomePageProps) {
 
   return (
     <BoobooApp
-      initialPosts={posts}
+      initialPosts={postList?.posts ?? null}
       initialPostListPage={page}
-      initialPostListTotal={totalPosts}
+      initialPostListTotal={postList?.total}
       initialLetters={letters}
       initialDailyFeature={dailyFeature}
       initialCategory={activeCategory}

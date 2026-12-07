@@ -196,7 +196,7 @@ export async function listCommunityPosts(
   const safePage = normalizePostPage(page);
   const posts = await prisma.post.findMany({
     where: communityPostListWhere(category),
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { publicId: "desc" }],
     include: {
       author: { select: authorSelect },
       comments: {
@@ -221,6 +221,16 @@ export async function listCommunityPosts(
 
 export async function countCommunityPosts(category?: CategoryKey) {
   return prisma.post.count({ where: communityPostListWhere(category) });
+}
+
+export async function getCommunityPostList(
+  ...args: Parameters<typeof listCommunityPosts>
+) {
+  const [posts, total] = await Promise.all([
+    listCommunityPosts(...args),
+    countCommunityPosts(args[4]),
+  ]);
+  return { posts, total };
 }
 
 function normalizePostPage(page: number) {

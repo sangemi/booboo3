@@ -8,13 +8,10 @@ const globalForPrisma = globalThis as unknown as {
 
 const connectionString = process.env.DATABASE_URL ??
   "postgresql://booboo3_user:placeholder@localhost:5432/booboo3";
-const adapter = new PrismaPg(connectionString, {
-  schema: new URL(connectionString).searchParams.get("schema") ?? "public",
-});
-
 export const prisma =
-  globalForPrisma.prisma ?? new PrismaClient({ adapter });
-
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
-}
+  globalForPrisma.prisma ??= new PrismaClient({
+    adapter: new PrismaPg(
+      { connectionString, max: 5, connectionTimeoutMillis: 3_000 },
+      { schema: new URL(connectionString).searchParams.get("schema") ?? "public" },
+    ),
+  });

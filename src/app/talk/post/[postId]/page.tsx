@@ -10,16 +10,14 @@ import {
   type CategoryKey,
   dailyMissionSelection,
   letters as seedLetters,
-  seedPosts,
 } from "@/lib/community-data";
 import {
   categoryFromDb,
-  countCommunityPosts,
   getCommunityPostByPublicId,
+  getCommunityPostList,
   getCommunityPostSeoByPublicId,
   getTodayCommunityMission,
   listAnonymousLetters,
-  listCommunityPosts,
 } from "@/lib/community-service";
 import {
   legacyTalkUrl,
@@ -79,21 +77,20 @@ export default async function PostPage({ params, searchParams }: PostPageProps) 
   const activeCategory = normalizeCategory(category);
   const page = normalizePage(pageParam);
   const [session, cookieStore] = await Promise.all([auth(), cookies()]);
-  const [post, posts, totalPosts, letters, mission] = await Promise.all([
+  const [post, postList, letters, mission] = await Promise.all([
     getCommunityPostByPublicId(
       Number(postId),
       session?.user?.id,
       cookieStore.get("booboo_anon_id")?.value,
       isAdminEmail(session?.user?.email),
     ),
-    listCommunityPosts(
+    getCommunityPostList(
       session?.user?.id,
       cookieStore.get("booboo_anon_id")?.value,
       isAdminEmail(session?.user?.email),
       page,
       activeCategory,
-    ).catch(() => seedPosts),
-    countCommunityPosts(activeCategory).catch(() => seedPosts.length),
+    ).catch(() => null),
     listAnonymousLetters(cookieStore.get("booboo_anon_id")?.value).catch(
       () => seedLetters,
     ),
@@ -107,10 +104,6 @@ export default async function PostPage({ params, searchParams }: PostPageProps) 
       legacyTalkUrl(["post", postId], resolvedSearchParams),
     );
   }
-
-  const initialPosts = posts.some((item) => item.id === post.id)
-    ? posts
-    : [post, ...posts];
 
   const url = postUrl(post.publicId);
   const publicComments = post.comments.filter((comment) => comment.isPublished !== false);
@@ -164,9 +157,9 @@ export default async function PostPage({ params, searchParams }: PostPageProps) 
       <JsonLd data={jsonLd} />
       <BoobooApp
         initialPost={post}
-        initialPosts={initialPosts}
+        initialPosts={postList?.posts ?? null}
         initialPostListPage={page}
-        initialPostListTotal={totalPosts}
+        initialPostListTotal={postList?.total}
         initialLetters={letters}
         initialMission={mission}
         initialCategory={activeCategory}

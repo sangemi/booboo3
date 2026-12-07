@@ -4,14 +4,12 @@ import { auth } from "@/auth";
 import {
   categories,
   COMMUNITY_POST_PAGE_SIZE,
-  seedPosts,
   type CategoryKey,
 } from "@/lib/community-data";
 import { createPostSchema } from "@/lib/community-schema";
 import {
-  countCommunityPosts,
   createCommunityPost,
-  listCommunityPosts,
+  getCommunityPostList,
 } from "@/lib/community-service";
 import { isAdminEmail } from "@/lib/admin-access";
 import { PostCooldownError, postIpHash } from "@/lib/post-rate-limit";
@@ -22,16 +20,13 @@ export async function GET(request: NextRequest) {
     const session = await auth();
     const page = normalizePage(request.nextUrl.searchParams.get("page"));
     const category = normalizeCategory(request.nextUrl.searchParams.get("category"));
-    const [posts, total] = await Promise.all([
-      listCommunityPosts(
-        session?.user?.id,
-        request.cookies.get("booboo_anon_id")?.value,
-        isAdminEmail(session?.user?.email),
-        page,
-        category,
-      ),
-      countCommunityPosts(category),
-    ]);
+    const { posts, total } = await getCommunityPostList(
+      session?.user?.id,
+      request.cookies.get("booboo_anon_id")?.value,
+      isAdminEmail(session?.user?.email),
+      page,
+      category,
+    );
     return NextResponse.json({
       posts,
       page,
@@ -42,14 +37,10 @@ export async function GET(request: NextRequest) {
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("Failed to list community posts", error);
-    return NextResponse.json({
-      posts: seedPosts,
-      page: 1,
-      pageSize: COMMUNITY_POST_PAGE_SIZE,
-      total: seedPosts.length,
-      totalPages: 1,
-      source: "seed",
-    });
+    return NextResponse.json(
+      { error: "POST_LIST_UNAVAILABLE" },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } },
+    );
   }
 }
 

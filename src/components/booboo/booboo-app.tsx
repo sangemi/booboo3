@@ -45,7 +45,6 @@ import {
   Letter,
   letters,
   Mission,
-  seedPosts,
   VerdictState,
 } from "@/lib/community-data";
 import { cn } from "@/lib/utils";
@@ -94,7 +93,7 @@ const adminCommentAuthorLabels: Record<
 
 type BoobooAppProps = {
   initialPost?: CommunityPost;
-  initialPosts?: CommunityPost[];
+  initialPosts: CommunityPost[] | null;
   initialPostListPage?: number;
   initialPostListTotal?: number;
   initialLetters?: Letter[];
@@ -102,6 +101,12 @@ type BoobooAppProps = {
   initialDailyFeature?: HomeDailyFeature;
   initialCategory?: CategoryKey;
 };
+
+function withSelectedPost(posts: CommunityPost[], selected?: CommunityPost) {
+  return selected && !posts.some((post) => post.publicId === selected.publicId)
+    ? [selected, ...posts]
+    : posts;
+}
 
 export function BoobooApp({
   initialPost,
@@ -112,22 +117,18 @@ export function BoobooApp({
   initialMission,
   initialDailyFeature,
   initialCategory,
-}: BoobooAppProps = {}) {
+}: BoobooAppProps) {
   const GoalHeading = initialPost ? "p" : "h1";
   const PostHeading = initialPost ? "h1" : "h2";
   const router = useRouter();
   const { data: session, status: sessionStatus } = useSession();
-  const [posts, setPosts] = useState<CommunityPost[]>(() =>
-    initialPosts !== undefined
-      ? initialPosts
-      : initialPost
-        ? [initialPost, ...seedPosts.filter((post) => post.id !== initialPost.id)]
-        : seedPosts,
-  );
+  const [posts, setPosts] = useState(() => withSelectedPost(initialPosts ?? [], initialPost));
   const [postPage, setPostPage] = useState(initialPostListPage);
   const [postTotal, setPostTotal] = useState(
-    initialPostListTotal ?? initialPosts?.length ?? seedPosts.length,
+    initialPostListTotal ?? initialPosts?.length ?? 0,
   );
+  const [postListUnavailable, setPostListUnavailable] = useState(initialPosts === null);
+  const [postListAttempt, setPostListAttempt] = useState(0);
   const [activeCategory, setActiveCategory] = useState<CategoryKey>(
     initialCategory ?? "all",
   );
@@ -152,10 +153,7 @@ export function BoobooApp({
     initialLetters !== undefined ? initialLetters : letters,
   );
   const [selectedPostId, setSelectedPostId] = useState(
-    initialPost?.id ??
-      initialPosts?.[0]?.id ??
-      (initialPosts === undefined ? seedPosts[0]?.id : "") ??
-      "",
+    initialPost?.id ?? initialPosts?.[0]?.id ?? "",
   );
   const [mobileDetailOpen, setMobileDetailOpen] = useState(Boolean(initialPost));
   const [composerOpen, setComposerOpen] = useState(false);
@@ -197,7 +195,7 @@ export function BoobooApp({
   }, []);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
 
     async function loadPosts() {
       try {
@@ -207,33 +205,46 @@ export function BoobooApp({
         }
         const response = await fetch(`/api/community/posts?${params.toString()}`, {
           cache: "no-store",
+          signal: controller.signal,
         });
-        if (!response.ok) return;
+        if (!response.ok) throw new Error("Could not load community posts");
 
         const payload = (await response.json()) as {
           posts?: CommunityPost[];
           page?: number;
           total?: number;
-          source?: "seed" | "database";
+          source?: string;
         };
 
-        if (!active || !payload.posts) return;
-        const nextPosts =
-          initialPost &&
-          !payload.posts.some((post) => post.publicId === initialPost.publicId)
-            ? [initialPost, ...payload.posts]
-            : payload.posts;
+        if (controller.signal.aborted) return;
+        if (payload.source !== "database" || !Array.isArray(payload.posts)) {
+          throw new Error("Missing database post list");
+        }
+        const nextPosts = withSelectedPost(payload.posts, initialPost);
         setPosts(nextPosts);
         setPostPage(payload.page ?? initialPostListPage);
         setPostTotal(payload.total ?? nextPosts.length);
+        setPostListUnavailable(false);
         const requestedPost = initialPost
           ? nextPosts.find((post) => post.publicId === initialPost.publicId)
           : undefined;
         setSelectedPostId(requestedPost?.id ?? nextPosts[0]?.id ?? "");
       } catch {
-        return;
+        if (controller.signal.aborted) return;
+        setPosts(withSelectedPost(initialPosts ?? [], initialPost));
+        setPostPage(initialPostListPage);
+        setPostTotal(initialPostListTotal ?? initialPosts?.length ?? 0);
+        setPostListUnavailable(initialPosts === null);
+        setSelectedPostId(initialPost?.id ?? initialPosts?.[0]?.id ?? "");
       }
     }
+
+    loadPosts();
+    return () => controller.abort();
+  }, [initialCategory, initialPost, initialPostListPage, initialPostListTotal, initialPosts, postListAttempt]);
+
+  useEffect(() => {
+    let active = true;
 
     async function loadLetters() {
       try {
@@ -272,7 +283,6 @@ export function BoobooApp({
       }
     }
 
-    loadPosts();
     loadLetters();
     loadTodayMission();
 
@@ -287,7 +297,7 @@ export function BoobooApp({
       window.clearInterval(missionTimer);
       document.removeEventListener("visibilitychange", refreshMission);
     };
-  }, [initialCategory, initialPost, initialPostListPage]);
+  }, [initialPost]);
 
   const filteredPosts = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -1231,7 +1241,20 @@ export function BoobooApp({
                   </Link>
                 </nav>
               ) : null}
-              {filteredPosts.length === 0 ? (
+              {postListUnavailable ? (
+                <div className="px-4 py-6 text-center">
+                  <p role="status" className="text-sm text-[var(--ink-soft)]">
+                    잠시 글 목록을 불러오지 못했습니다.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setPostListAttempt((attempt) => attempt + 1)}
+                    className="mt-3 text-sm font-bold text-[var(--plum)] hover:underline"
+                  >
+                    다시 불러오기
+                  </button>
+                </div>
+              ) : filteredPosts.length === 0 ? (
                 <div className="px-4 py-10 text-center">
                   <p className="text-sm text-[var(--ink-soft)]">
                     {query.trim()
