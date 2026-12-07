@@ -346,6 +346,11 @@ export function BoobooApp({
     1,
     Math.ceil(postTotal / COMMUNITY_POST_PAGE_SIZE),
   );
+  const pageLinkCount = Math.min(5, postTotalPages);
+  const firstPageLink = Math.max(
+    1,
+    Math.min(postPage - 2, postTotalPages - pageLinkCount + 1),
+  );
 
   useEffect(() => {
     if (!mobileDetailOpen || !window.matchMedia("(max-width: 1279px)").matches) {
@@ -1170,13 +1175,14 @@ export function BoobooApp({
             <div className="overflow-hidden rounded-[8px] border border-[#ebe3dc] bg-[#fffdfa]">
               {postTotalPages > 1 ? (
                 <nav
-                  className="flex items-center justify-center gap-3 border-b border-[#eee7e1] px-3 py-3"
+                  className="flex items-center justify-center gap-1 border-b border-[#eee7e1] px-3 py-3"
                   aria-label="게시글 목록 페이지"
                 >
                   <Link
                     href={postPage > 1 ? listPageHref(postPage - 1) : "#"}
                     aria-label="이전 글 목록"
                     aria-disabled={postPage <= 1}
+                    tabIndex={postPage <= 1 ? -1 : undefined}
                     title="이전 글 목록"
                     className={cn(
                       "grid size-8 place-items-center rounded-[6px] border border-[var(--line)] bg-white text-[var(--ink-soft)] transition hover:bg-[#faf6f2] hover:text-[var(--foreground)]",
@@ -1185,9 +1191,27 @@ export function BoobooApp({
                   >
                     <ChevronLeft className="size-4" aria-hidden="true" />
                   </Link>
-                  <span className="min-w-14 text-center text-xs font-bold text-[var(--ink-soft)]">
-                    {postPage} / {postTotalPages}
-                  </span>
+                  {Array.from({ length: pageLinkCount }, (_, index) => {
+                    const page = firstPageLink + index;
+                    const isCurrentPage = page === postPage;
+
+                    return (
+                      <Link
+                        key={page}
+                        href={listPageHref(page)}
+                        aria-label={`${page}페이지`}
+                        aria-current={isCurrentPage ? "page" : undefined}
+                        className={cn(
+                          "grid size-8 place-items-center rounded-[6px] border text-sm font-bold transition",
+                          isCurrentPage
+                            ? "border-[var(--plum)] bg-[var(--plum)] text-white"
+                            : "border-[var(--line)] bg-white text-[var(--ink-soft)] hover:bg-[#faf6f2] hover:text-[var(--foreground)]",
+                        )}
+                      >
+                        {page}
+                      </Link>
+                    );
+                  })}
                   <Link
                     href={
                       postPage < postTotalPages
@@ -1196,6 +1220,7 @@ export function BoobooApp({
                     }
                     aria-label="다음 글 목록"
                     aria-disabled={postPage >= postTotalPages}
+                    tabIndex={postPage >= postTotalPages ? -1 : undefined}
                     title="다음 글 목록"
                     className={cn(
                       "grid size-8 place-items-center rounded-[6px] border border-[var(--line)] bg-white text-[var(--ink-soft)] transition hover:bg-[#faf6f2] hover:text-[var(--foreground)]",
