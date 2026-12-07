@@ -120,7 +120,7 @@ async function main() {
     body: JSON.stringify({
       from,
       to: [to],
-      subject: `[부부라이프 AI 운영] ${formatKoreanDate(record.createdAt)} 오늘의 ${record.kind}`,
+      subject: `[부부라이프 AI 운영] ${record.title}`,
       html: emailHtml(record, publicUrl),
     }),
   });

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { permanentRedirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { legacyPostExists } from "@/lib/legacy-post";
+import { wasPostDeleted } from "@/lib/deleted-post";
 
 import { auth } from "@/auth";
 import { BoobooApp } from "@/components/booboo/booboo-app";
@@ -39,7 +41,7 @@ export async function generateMetadata({
 
   if (!post) {
     return {
-      title: "글을 찾을 수 없습니다",
+      title: "삭제되었거나 존재하지 않는 글입니다",
       robots: { index: false, follow: false },
     };
   }
@@ -72,6 +74,7 @@ export async function generateMetadata({
 
 export default async function PostPage({ params, searchParams }: PostPageProps) {
   const { postId } = await params;
+  if (!/^[1-9]\d*$/.test(postId) || !Number.isSafeInteger(Number(postId))) notFound();
   const resolvedSearchParams = await searchParams;
   const { category, page: pageParam } = resolvedSearchParams;
   const activeCategory = normalizeCategory(category);
@@ -100,9 +103,10 @@ export default async function PostPage({ params, searchParams }: PostPageProps) 
   ]);
 
   if (!post) {
-    permanentRedirect(
-      legacyTalkUrl(["post", postId], resolvedSearchParams),
-    );
+    if (!(await wasPostDeleted(Number(postId))) && await legacyPostExists(Number(postId))) {
+      redirect(legacyTalkUrl(["post", postId], resolvedSearchParams));
+    }
+    notFound();
   }
 
   const url = postUrl(post.publicId);
