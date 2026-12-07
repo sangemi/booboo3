@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { legacyPostExists } from "@/lib/legacy-post";
 import { wasPostDeleted } from "@/lib/deleted-post";
+import UnavailablePost from "./unavailable-post";
 
 import { auth } from "@/auth";
 import { BoobooApp } from "@/components/booboo/booboo-app";
@@ -33,11 +34,17 @@ type PostPageProps = {
   searchParams: Promise<LegacyTalkSearchParams>;
 };
 
+function parsePublicId(value: string) {
+  const id = Number(value);
+  return /^[1-9]\d*$/.test(value) && id <= 2_147_483_647 ? id : null;
+}
+
 export async function generateMetadata({
   params,
 }: PostPageProps): Promise<Metadata> {
   const { postId } = await params;
-  const post = await getCommunityPostSeoByPublicId(Number(postId));
+  const publicId = parsePublicId(postId);
+  const post = publicId === null ? null : await getCommunityPostSeoByPublicId(publicId);
 
   if (!post) {
     return {
@@ -74,7 +81,8 @@ export async function generateMetadata({
 
 export default async function PostPage({ params, searchParams }: PostPageProps) {
   const { postId } = await params;
-  if (!/^[1-9]\d*$/.test(postId) || !Number.isSafeInteger(Number(postId))) notFound();
+  const publicId = parsePublicId(postId);
+  if (publicId === null) return <UnavailablePost />;
   const resolvedSearchParams = await searchParams;
   const { category, page: pageParam } = resolvedSearchParams;
   const activeCategory = normalizeCategory(category);
@@ -82,7 +90,7 @@ export default async function PostPage({ params, searchParams }: PostPageProps) 
   const [session, cookieStore] = await Promise.all([auth(), cookies()]);
   const [post, postList, letters, mission] = await Promise.all([
     getCommunityPostByPublicId(
-      Number(postId),
+      publicId,
       session?.user?.id,
       cookieStore.get("booboo_anon_id")?.value,
       isAdminEmail(session?.user?.email),
@@ -103,10 +111,11 @@ export default async function PostPage({ params, searchParams }: PostPageProps) 
   ]);
 
   if (!post) {
-    if (!(await wasPostDeleted(Number(postId))) && await legacyPostExists(Number(postId))) {
+    if (!(await wasPostDeleted(publicId)) && await legacyPostExists(publicId)) {
       redirect(legacyTalkUrl(["post", postId], resolvedSearchParams));
     }
-    notFound();
+    // Render the notice in HTML: the dynamic 404 boundary can emit an empty shell.
+    return <UnavailablePost />;
   }
 
   const url = postUrl(post.publicId);
